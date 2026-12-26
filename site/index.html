@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI News</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#121416;--soft:#5d6670;--line:#dcdfe2;--strong:#121416;--accent:#00636e;--fill:#f0f2f3;--head:Charter,"Bitstream Charter","Source Serif 4",Cambria,serif;--ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--bar:46px}
+@media (prefers-color-scheme:dark){:root{--bg:#121416;--ink:#eceef0;--soft:#9ba4ad;--line:#2b3035;--strong:#eceef0;--accent:#6cc9d3;--fill:#1f2327}}
+*{box-sizing:border-box}
+html{scrollbar-gutter:stable;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--ui)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+.mast{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;padding-top:22px;padding-bottom:16px}
+h1{font:700 38px/1 var(--head);letter-spacing:-.02em;margin:0}
+.updated{margin:7px 0 0;color:var(--soft);font-size:13.5px}
+.find{display:flex;gap:8px;flex:0 1 420px}
+input,select{font:inherit;color:inherit;background-color:var(--fill);border:0;border-radius:4px;padding:8px 10px;min-width:0;height:36px}
+input{flex:1 1 150px}
+select{flex:0 1 160px;appearance:none;-webkit-appearance:none;padding-right:26px;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(135deg,var(--soft) 50%,transparent 50%);background-size:5px 5px;background-position:calc(100% - 14px) 55%,calc(100% - 9px) 55%;background-repeat:no-repeat}
+
+/* one fixed-height line, so nothing below it moves when it sticks */
+.bar{position:sticky;top:0;z-index:2;height:var(--bar);background:var(--bg);border-top:3px solid var(--strong);border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:22px;height:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;font:600 14px/1 var(--ui);color:var(--soft);background:none;border:0;border-bottom:3px solid transparent;border-top:3px solid transparent;padding:0;cursor:pointer;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs button:focus-visible{outline-offset:-3px}
+
+.src{font-size:13px;font-weight:600;color:var(--accent);margin-bottom:3px}
+.also{font-size:13px;color:var(--soft);margin-top:5px}
+.t{font-family:var(--head);font-weight:700;overflow-wrap:anywhere;text-wrap:pretty}
+.t:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.t:visited{color:var(--soft)}
+
+.top{display:grid;gap:0 36px;padding:24px 0 6px}
+.lead{padding-bottom:20px}
+.lead .t{font-size:clamp(29px,4.9vw,56px);line-height:1.08;letter-spacing:-.018em}
+.lead .also{font-size:14.5px;margin-top:10px}
+.second{display:grid;gap:0 28px}
+.second article{border-top:1px solid var(--line);padding:13px 0 15px}
+.second .t{font-size:20px;line-height:1.2}
+
+.day{border-top:3px solid var(--strong);padding-top:10px;margin-top:26px;content-visibility:auto}
+.day h2{font:700 19px/1.2 var(--head);margin:0 0 4px}
+.river{display:grid;gap:0 36px}
+.river article{border-bottom:1px solid var(--line);padding:12px 0 13px}
+.river .t{font-size:17.5px;line-height:1.27}
+.empty{padding:48px 0;color:var(--soft)}
+#end{height:1px}
+footer{border-top:1px solid var(--line);margin-top:36px;padding:16px 0 48px;color:var(--soft);font-size:13.5px}
+footer p{margin:0 0 6px}
+@media (min-width:600px){.second,.river{grid-template-columns:1fr 1fr}}
+@media (min-width:600px) and (max-width:979px){.side article:last-child{grid-column:1/-1}}
+@media (min-width:980px){.top{grid-template-columns:2fr 1fr;grid-template-rows:auto 1fr}.side{grid-column:2;grid-row:1/3;grid-template-columns:1fr;align-content:start;border-left:1px solid var(--line);padding-left:28px}.side article:first-child{border-top:0;padding-top:0}.river{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header class="wrap mast">
+  <div><h1>AI News</h1><p class="updated" id="updated"></p></div>
+  <div class="find"><input id="q" type="search" placeholder="Search headlines" aria-label="Search headlines"><select id="source" aria-label="Source"></select></div>
+</header>
+<nav class="bar" id="bar" aria-label="Topics"><div class="wrap tabs" id="tabs"></div></nav>
+<main class="wrap" id="main"><div id="top"></div><div id="days"></div><div id="end"></div></main>
+<footer class="wrap" id="foot"></footer>
+<script src="news.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), N = window.NEWS;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  if (!N) { $("days").append(el("p", "empty", "No news has been collected yet. Run python3 collect.py, then reload this page.")); return; }
+  const TABS = ["All", "Agents", "RAG and search", "Evaluation and safety", "Open models", "Coding", "Business", "Models and research", "Other"];
+  const DAY = 864e5, today = new Date().toISOString().slice(0, 10), day = s => s.date.slice(0, 10);
+  const ago = d => Math.max(0, Math.round((Date.parse(today) - Date.parse(d)) / DAY));
+  const name = d => ago(d) === 0 ? "Today" : ago(d) === 1 ? "Yesterday" : new Date(d + "T12:00Z").toLocaleDateString("en-IE", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"});
+  // Most covered first: each extra source counts most, then Hacker News points, minus a little for age.
+  const weight = s => (s.sources.length - 1) * 3 + Math.min(s.points / 150, 4) - ago(day(s)) * .8;
+  let topic = "All", queue = [];
+
+  // TLDR and Hacker News link to other sites, so the site itself is named above the headline.
+  const LISTS = ["Hacker News", "TLDR AI"];
+  const site = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "Link"; } };
+  // The strongest stories, at most two from any one source, so no single site fills the front page.
+  function pick(list, n) {
+    const used = {}, out = [];
+    for (const s of list) {
+      const k = s.sources.length > 1 ? "several" : s.sources[0], max = k === "several" ? 3 : 2;
+      if ((used[k] = used[k] || 0) < max) { used[k]++; out.push(s); if (out.length === n) break; }
+    }
+    return out;
+  }
+
+  function card(s) {
+    const a = el("article"), t = el("a", "t", s.title);
+    if (/^https?:\/\//.test(s.url)) t.href = s.url;
+    t.target = "_blank"; t.rel = "noopener noreferrer";
+    const own = s.sources.find(x => !LISTS.includes(x)), via = s.sources.filter(x => x !== own);
+    a.append(el("div", "src", own || site(s.url)), t);
+    const more = via.length ? "From " + via.map(x => x === "Hacker News" && s.points ? `Hacker News (${s.points.toLocaleString("en-IE")} points)` : x).join(", ") : "";
+    if (more) a.append(el("div", "also", more));
+    return a;
+  }
+  // Adds the next few days below what is already there. Nothing above ever moves.
+  function next(n) {
+    for (const [d, list] of queue.splice(0, n)) {
+      const sec = el("section", "day"), r = el("div", "river");
+      const cols = innerWidth >= 980 ? 3 : innerWidth >= 600 ? 2 : 1;
+      sec.style.containIntrinsicSize = "auto " + (44 + Math.ceil(list.length / cols) * 86) + "px";
+      r.append(...list.map(card)); sec.append(el("h2", "", name(d)), r); $("days").append(sec);
+    }
+  }
+  function draw() {
+    const words = $("q").value.toLowerCase().split(/\s+/).filter(Boolean), src = $("source").value;
+    const found = N.items.filter(s => (topic === "All" || s.topics.includes(topic)) && (!src || s.sources.includes(src)) && words.every(w => (s.title + " " + s.sources.join(" ")).toLowerCase().includes(w)));
+    for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.textContent === topic);
+    $("top").replaceChildren(); $("days").replaceChildren();
+    let rest = found;
+    if (!words.length && found.length >= 8) {
+      const best = pick(found.filter(s => ago(day(s)) <= 7).sort((a, b) => weight(b) - weight(a)), 6);
+      if (best.length === 6) {
+        const g = el("section", "top"), lead = card(best[0]), under = el("div", "second under"), side = el("div", "second side");
+        g.setAttribute("aria-label", "Most covered this week"); lead.className = "lead"; under.append(...best.slice(1, 3).map(card)); side.append(...best.slice(3).map(card)); g.append(lead, under, side); $("top").append(g);
+        rest = found.filter(s => !best.includes(s));
+      }
+    }
+    const by = new Map(); for (const s of rest) by.set(day(s), [...(by.get(day(s)) || []), s]);
+    queue = [...by].map(([d, l]) => [d, l.sort((a, b) => weight(b) - weight(a))]);
+    if (!found.length) $("days").append(el("p", "empty", "No headlines match. Try another topic or clear the search."));
+    next(4); if (seen) look.unobserve($("end")), look.observe($("end"));
+  }
+  let seen = false;
+  const look = new IntersectionObserver(e => { if (e[0].isIntersecting && queue.length) { next(3); look.unobserve($("end")); look.observe($("end")); } }, {rootMargin: "1500px"});
+
+  $("updated").textContent = "Updated " + new Date(N.updated).toLocaleString("en-IE", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"});
+  $("source").append(new Option("All sources", ""), ...N.sources.map(s => new Option(s.name, s.name)));
+  $("tabs").append(...TABS.map(t => { const b = el("button", "", t); b.type = "button"; b.onclick = () => {
+    topic = t; draw();
+    if ($("bar").getBoundingClientRect().top <= 0) scrollTo(0, $("bar").previousElementSibling.offsetHeight);   // start of the new list, bar stays put
+    const box = $("tabs"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+    box.scrollTo({left: b.offsetLeft - box.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: calm ? "auto" : "smooth"});
+  }; return b; }));
+  let wait; $("q").oninput = () => { clearTimeout(wait); wait = setTimeout(draw, 120); }; $("source").onchange = draw;
+  $("foot").append(el("p", "", "Headlines link to the original articles, which belong to their publishers."));
+  const bad = N.sources.filter(s => s.problem).map(s => s.name);
+  if (bad.length) $("foot").append(el("p", "", "Could not be read in the last update: " + bad.join(", ") + ". Older headlines are still shown."));
+  draw(); seen = true; look.observe($("end"));
+})();
+</script>
+</body>
+</html>
