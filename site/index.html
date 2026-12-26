@@ -50,6 +50,8 @@ select{flex:0 1 160px;appearance:none;-webkit-appearance:none;padding-right:26px
 .river{display:grid;gap:0 36px}
 .river article{border-bottom:1px solid var(--line);padding:12px 0 13px}
 .river .t{font-size:17.5px;line-height:1.27}
+#fresh{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:3;font:600 14px/1 var(--ui);color:var(--bg);background:var(--ink);border:0;border-radius:4px;padding:12px 16px;cursor:pointer}
+#fresh[hidden]{display:none}
 .empty{padding:48px 0;color:var(--soft)}
 #end{height:1px}
 footer{border-top:1px solid var(--line);margin-top:36px;padding:16px 0 48px;color:var(--soft);font-size:13.5px}
@@ -67,14 +69,16 @@ footer p{margin:0 0 6px}
 <nav class="bar" id="bar" aria-label="Topics"><div class="wrap tabs" id="tabs"></div></nav>
 <main class="wrap" id="main"><div id="top"></div><div id="days"></div><div id="end"></div></main>
 <footer class="wrap" id="foot"></footer>
+<button id="fresh" type="button" hidden></button>
 <script src="news.js"></script>
 <script>
 (() => {
-  const $ = id => document.getElementById(id), N = window.NEWS;
+  const $ = id => document.getElementById(id); let N = window.NEWS;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   if (!N) { $("days").append(el("p", "empty", "No news has been collected yet. Run python3 collect.py, then reload this page.")); return; }
   const TABS = ["All", "Agents", "RAG and search", "Evaluation and safety", "Open models", "Coding", "Business", "Models and research", "Other"];
-  const DAY = 864e5, today = new Date().toISOString().slice(0, 10), day = s => s.date.slice(0, 10);
+  const DAY = 864e5, day = s => s.date.slice(0, 10);
+  let today = new Date().toISOString().slice(0, 10);
   const ago = d => Math.max(0, Math.round((Date.parse(today) - Date.parse(d)) / DAY));
   const name = d => ago(d) === 0 ? "Today" : ago(d) === 1 ? "Yesterday" : new Date(d + "T12:00Z").toLocaleDateString("en-IE", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"});
   // Most covered first: each extra source counts most, then Hacker News points, minus a little for age.
@@ -114,6 +118,7 @@ footer p{margin:0 0 6px}
     }
   }
   function draw() {
+    today = new Date().toISOString().slice(0, 10);
     const words = $("q").value.toLowerCase().split(/\s+/).filter(Boolean), src = $("source").value;
     const found = N.items.filter(s => (topic === "All" || s.topics.includes(topic)) && (!src || s.sources.includes(src)) && words.every(w => (s.title + " " + s.sources.join(" ")).toLowerCase().includes(w)));
     for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.textContent === topic);
@@ -135,8 +140,32 @@ footer p{margin:0 0 6px}
   let seen = false;
   const look = new IntersectionObserver(e => { if (e[0].isIntersecting && queue.length) { next(3); look.unobserve($("end")); look.observe($("end")); } }, {rootMargin: "1500px"});
 
-  $("updated").textContent = "Updated " + new Date(N.updated).toLocaleString("en-IE", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"});
-  $("source").append(new Option("All sources", ""), ...N.sources.map(s => new Option(s.name, s.name)));
+  // Everything that depends on the latest collection, apart from the stories themselves.
+  function about() {
+    $("updated").textContent = "Updated " + new Date(N.updated).toLocaleString("en-IE", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"});
+    const src = $("source").value, bad = N.sources.filter(s => s.problem).map(s => s.name);
+    $("source").replaceChildren(new Option("All sources", ""), ...N.sources.map(s => new Option(s.name, s.name))); $("source").value = src;
+    $("foot").replaceChildren(el("p", "", "Headlines link to the original articles, which belong to their publishers."));
+    if (bad.length) $("foot").append(el("p", "", "Could not be read in the last update: " + bad.join(", ") + ". Older headlines are still shown."));
+  }
+  // An open page looks for a newer collection every 5 minutes. It never redraws under someone who is reading: they get a button instead.
+  let waiting = null;
+  function swap() { N = waiting; waiting = null; $("fresh").hidden = true; about(); draw(); }
+  function check() {
+    const sc = document.createElement("script"); sc.src = "news.js?t=" + Date.now();
+    sc.onload = () => {
+      sc.remove(); const got = window.NEWS;
+      if (!got || got.updated <= (waiting || N).updated) return;
+      const had = new Set(N.items.map(s => s.url)), n = got.items.filter(s => !had.has(s.url)).length;
+      waiting = got;
+      if (scrollY < 40 && !$("q").value) swap();
+      else if (n) { $("fresh").textContent = n === 1 ? "1 new headline" : n + " new headlines"; $("fresh").hidden = false; }
+    };
+    sc.onerror = () => sc.remove(); document.head.append(sc);
+  }
+  $("fresh").onclick = () => { swap(); scrollTo(0, 0); };
+  setInterval(check, 3e5); document.addEventListener("visibilitychange", () => document.hidden || check());
+
   $("tabs").append(...TABS.map(t => { const b = el("button", "", t); b.type = "button"; b.onclick = () => {
     topic = t; draw();
     if ($("bar").getBoundingClientRect().top <= 0) scrollTo(0, $("bar").previousElementSibling.offsetHeight);   // start of the new list, bar stays put
@@ -144,10 +173,7 @@ footer p{margin:0 0 6px}
     box.scrollTo({left: b.offsetLeft - box.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: calm ? "auto" : "smooth"});
   }; return b; }));
   let wait; $("q").oninput = () => { clearTimeout(wait); wait = setTimeout(draw, 120); }; $("source").onchange = draw;
-  $("foot").append(el("p", "", "Headlines link to the original articles, which belong to their publishers."));
-  const bad = N.sources.filter(s => s.problem).map(s => s.name);
-  if (bad.length) $("foot").append(el("p", "", "Could not be read in the last update: " + bad.join(", ") + ". Older headlines are still shown."));
-  draw(); seen = true; look.observe($("end"));
+  about(); draw(); seen = true; look.observe($("end"));
 })();
 </script>
 </body>

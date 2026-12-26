@@ -79,3 +79,25 @@ def test_one_broken_source_keeps_the_rest(tmp_path, monkeypatch):
     page = json.loads(raw.removeprefix("window.NEWS = ").rstrip().rstrip(";"))
     assert len(page["items"]) == 1 and "excerpt" not in page["items"][0] and "</script>" not in raw
     assert {x["name"]: x["problem"] for x in page["sources"]} == {"Good": False, "Bad": True}
+
+
+def test_308_redirect_is_followed():
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(308 if self.path == "/old" else 200)
+            if self.path == "/old":
+                self.send_header("Location", "/new")
+            self.end_headers()
+            self.wfile.write(b"" if self.path == "/old" else b"arrived")
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        assert c.get(f"http://127.0.0.1:{srv.server_port}/old") == "arrived"
+    finally:
+        srv.shutdown()

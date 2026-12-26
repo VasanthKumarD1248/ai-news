@@ -40,9 +40,20 @@ OPENAI_SKIP = {"global affairs", "brand story", "company", "webinar", "events"}
 
 
 # ---------- helpers ----------
+class Redirects(urllib.request.HTTPRedirectHandler):
+    """Python before 3.11, which macOS ships, doesn't follow a 308 redirect."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return super().redirect_request(req, fp, 301 if code == 308 else code, msg, headers, newurl)
+
+    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_301
+
+
+OPENER = urllib.request.build_opener(Redirects)
+
+
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": AGENT})
-    with urllib.request.urlopen(req, timeout=25) as r:
+    with OPENER.open(req, timeout=25) as r:
         return r.read().decode("utf-8", "replace")
 
 
